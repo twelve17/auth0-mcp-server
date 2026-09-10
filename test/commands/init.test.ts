@@ -195,7 +195,11 @@ describe('Init Module', () => {
 
       // Assert
       expect(mockedPromptForScopeSelection).toHaveBeenCalled();
-      expect(mockedRequestAuth).toHaveBeenCalledWith(mockSelectedScopes, mockInteractive);
+      expect(mockedRequestAuth).toHaveBeenCalledWith(
+        mockSelectedScopes,
+        mockInteractive,
+        undefined
+      );
     });
 
     it('should use provided scopes with --scopes flag', async () => {
@@ -209,7 +213,7 @@ describe('Init Module', () => {
 
       // Assert
       expect(mockedPromptForScopeSelection).toHaveBeenCalled();
-      expect(mockedRequestAuth).toHaveBeenCalledWith(mockScopes, mockInteractive);
+      expect(mockedRequestAuth).toHaveBeenCalledWith(mockScopes, mockInteractive, undefined);
     });
 
     it('should handle glob patterns with --scopes flag', async () => {
@@ -224,8 +228,24 @@ describe('Init Module', () => {
       expect(mockedPromptForScopeSelection).toHaveBeenCalled();
       expect(mockedRequestAuth).toHaveBeenCalledWith(
         ['read:clients', 'read:actions'],
-        mockInteractive
+        mockInteractive,
+        undefined
       );
     });
+
+    it.each([true, false])(
+      'should forward the browser option (%s) to the auth flow',
+      async (browser) => {
+        // Arrange
+        const mockSelectedScopes = ['read:clients'];
+        mockedPromptForScopeSelection.mockResolvedValue(mockSelectedScopes);
+
+        // Act
+        await init({ client: 'claude', tools: ['*'], interaction: true, browser });
+
+        // Assert
+        expect(mockedRequestAuth).toHaveBeenCalledWith(mockSelectedScopes, true, browser);
+      }
+    );
   });
 });

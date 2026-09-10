@@ -66,6 +66,7 @@ Examples:
   npx ${packageName} init
   npx ${packageName} init --tools 'auth0_*' --client claude
   npx ${packageName} init --read-only --client claude
+  npx ${packageName} init --no-browser
   npx ${packageName} init --tools 'auth0_*_applications' --client windsurf
   npx ${packageName} init --tools 'auth0_list_*,auth0_get_*' --client cursor
   npx ${packageName} init --auth0-domain <auth0-domain> --auth0-client-id <auth0-client-id> --auth0-client-secret <auth0-client-secret>
@@ -119,6 +120,11 @@ program
   .option(
     '--no-interaction',
     "Don't prompt the user for any interaction, and open the browser to authenticate automatically"
+  )
+  .option('--browser', 'Open a browser on this machine to authenticate')
+  .option(
+    '--no-browser',
+    'Print the verification URL instead of opening a browser, for headless hosts (auto-detected)'
   )
   .action(init);
 

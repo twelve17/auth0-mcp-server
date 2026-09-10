@@ -224,20 +224,20 @@ The Auth0 MCP Server provides the following tools for Claude to interact with yo
 
 ### Applications
 
-| Tool                       | Description                                                 | Usage Examples                                                                                                                                                                                                                           |
-| -------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth0_list_applications`  | List all applications in the Auth0 tenant or search by name | - `Show me all my Auth0 applications` <br> - `Find applications with 'api' in their name` <br> - `What applications do I have in my Auth0 tenant?`                                                                                       |
-| `auth0_get_application`    | Get details about a specific Auth0 application              | - `Show me details for the application called 'Customer Portal'` <br> - `Get information about my application with client ID abc123` <br> - `What are the callback URLs for my 'Mobile App'?`                                            |
-| `auth0_create_application` | Create a new Auth0 application                              | - `Create a new single-page application called 'Analytics Dashboard'` <br> - `Set up a new native mobile app called 'iOS Client'` <br> - `Create a machine-to-machine application for our background service`                            |
-| `auth0_update_application` | Update an existing Auth0 application                        | - `Update the callback URLs for my 'Web App' to include https://staging.example.com/callback` <br> - `Change the logout URL for the 'Customer Portal'` <br> - `Add development environment metadata to my 'Admin Dashboard' application` |
-| `auth0_save_credentials_to_file` | Save an application's credentials as environment variables to a project's `.env` file (and add it to `.gitignore`) | - `Save my app's Auth0 credentials to a .env file in this project` <br> - `Write the client ID and secret for 'Web App' to .env.local` <br> - `Store these Auth0 credentials in my project's environment file` |
+| Tool                             | Description                                                                                                        | Usage Examples                                                                                                                                                                                                                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth0_list_applications`        | List all applications in the Auth0 tenant or search by name                                                        | - `Show me all my Auth0 applications` <br> - `Find applications with 'api' in their name` <br> - `What applications do I have in my Auth0 tenant?`                                                                                       |
+| `auth0_get_application`          | Get details about a specific Auth0 application                                                                     | - `Show me details for the application called 'Customer Portal'` <br> - `Get information about my application with client ID abc123` <br> - `What are the callback URLs for my 'Mobile App'?`                                            |
+| `auth0_create_application`       | Create a new Auth0 application                                                                                     | - `Create a new single-page application called 'Analytics Dashboard'` <br> - `Set up a new native mobile app called 'iOS Client'` <br> - `Create a machine-to-machine application for our background service`                            |
+| `auth0_update_application`       | Update an existing Auth0 application                                                                               | - `Update the callback URLs for my 'Web App' to include https://staging.example.com/callback` <br> - `Change the logout URL for the 'Customer Portal'` <br> - `Add development environment metadata to my 'Admin Dashboard' application` |
+| `auth0_save_credentials_to_file` | Save an application's credentials as environment variables to a project's `.env` file (and add it to `.gitignore`) | - `Save my app's Auth0 credentials to a .env file in this project` <br> - `Write the client ID and secret for 'Web App' to .env.local` <br> - `Store these Auth0 credentials in my project's environment file`                           |
 
 ### Onboarding
 
-| Tool                          | Description                                                                                                                     | Usage Examples                                                                                                                                                                            |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth0_onboarding`            | Onboard a project with Auth0: creates an application configured for the given framework and saves credentials to a `.env` file | - `Onboard my Next.js project with Auth0` <br> - `Set up Auth0 for my React app in this directory` <br> - `Get my Express app started with Auth0`                                        |
-| `auth0_get_quickstart_guide`  | Fetch the framework quickstart prompt, resolve and update callback URLs, and return code to integrate the Auth0 SDK            | - `Show me how to add the Auth0 SDK to my Next.js app` <br> - `Complete the Auth0 integration for my project` <br> - `Give me the quickstart code for my React application`              |
+| Tool                         | Description                                                                                                                    | Usage Examples                                                                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth0_onboarding`           | Onboard a project with Auth0: creates an application configured for the given framework and saves credentials to a `.env` file | - `Onboard my Next.js project with Auth0` <br> - `Set up Auth0 for my React app in this directory` <br> - `Get my Express app started with Auth0`                           |
+| `auth0_get_quickstart_guide` | Fetch the framework quickstart prompt, resolve and update callback URLs, and return code to integrate the Auth0 SDK            | - `Show me how to add the Auth0 SDK to my Next.js app` <br> - `Complete the Auth0 integration for my project` <br> - `Give me the quickstart code for my React application` |
 
 ### Resource Servers
 
@@ -431,6 +431,36 @@ This will start the device authorization flow, allowing you to log in to your Au
 
 > [!TIP]
 > Using the `--no-interaction` flag skips the user interaction (press return) to open the browser during setup. This can be useful if the MCP server is initiated in certain environments like an AI Agent.
+
+### Headless and Remote Hosts
+
+On a host with no browser of its own — a container, a CI runner, or an SSH session — `init` prints the verification URL instead of launching a browser:
+
+```
+To continue, open this URL in a browser on any device:
+
+  https://auth0.auth0.com/activate?user_code=WXYZ-1234
+
+Then confirm the page shows this code: WXYZ-1234
+```
+
+Open that URL on any machine you like; the waiting `init` process picks up the token as soon as you approve it. In this mode the "press return to open the browser" prompt is skipped, so `--no-interaction` is not needed.
+
+This is detected automatically when any of the following holds:
+
+- `AUTH0_MCP_NO_BROWSER` is set to `1`, `true`, `yes`, or `on`
+- `CI` is set to a truthy value
+- `SSH_CONNECTION` or `SSH_TTY` is set, since a browser would open on the remote host rather than in front of you
+- On Linux and the BSDs, neither `DISPLAY` nor `WAYLAND_DISPLAY` is set, so there is no display server to attach to
+
+Use `--no-browser` to force it, or `--browser` to insist on a local browser regardless of detection:
+
+```bash
+npx @auth0/auth0-mcp-server init --no-browser
+```
+
+> [!NOTE]
+> Credentials are still written to the system keychain in this mode. On a host with no keychain service available (for example, a Linux container with no D-Bus session), the keychain write fails and the token is not persisted. Set `AUTH0_TOKEN` and `AUTH0_DOMAIN` in the server's environment to bypass keychain storage entirely.
 
 ### Session Management
 

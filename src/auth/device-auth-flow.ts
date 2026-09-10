@@ -10,6 +10,7 @@ import {
 import { log, logError } from '../utils/logger.js';
 import { keychain } from '../utils/keychain.js';
 import { DEFAULT_SCOPES } from '../utils/scopes.js';
+import { shouldOpenBrowser } from '../utils/headless.js';
 
 function getConfig(selectedScopes?: string[]) {
   // If selectedScopes is provided, use those scopes
@@ -27,7 +28,11 @@ function getConfig(selectedScopes?: string[]) {
   };
 }
 
-async function requestAuthorization(selectedScopes?: string[], interaction: boolean = true) {
+async function requestAuthorization(
+  selectedScopes?: string[],
+  interaction: boolean = true,
+  browser?: boolean
+) {
   const config = getConfig(selectedScopes);
   const body: any = {
     client_id: config.clientId,
@@ -52,14 +57,32 @@ async function requestAuthorization(selectedScopes?: string[], interaction: bool
 
     const jsonRes = await response.json();
     if (!jsonRes.error) {
-      cliOutput(
-        `\nPress ${chalk.bold('Enter')} to log in via the browser, your device code is: ${chalk.bold.green(jsonRes.user_code)}\n`
-      );
-      // Wait for user to press Enter to open browser
-      if (interaction) {
-        await promptForBrowserPermission();
+      const useBrowser = shouldOpenBrowser(browser);
+
+      if (useBrowser) {
+        cliOutput(
+          `\nPress ${chalk.bold('Enter')} to log in via the browser, your device code is: ${chalk.bold.green(jsonRes.user_code)}\n`
+        );
+        // Wait for user to press Enter to open browser
+        if (interaction) {
+          await promptForBrowserPermission();
+        }
+
+        const opened = await openBrowser(jsonRes.verification_uri_complete);
+
+        // `open()` resolves once the helper process is spawned, so a browser that
+        // never actually appeared still looks like success here. Print the URL
+        // either way so a silent launch failure is still recoverable.
+        if (opened) {
+          printVerificationFallback(jsonRes);
+        } else {
+          printVerificationInstructions(jsonRes, 'The browser could not be opened.');
+        }
+      } else {
+        log('Headless environment detected, printing verification URL instead of opening browser');
+        printVerificationInstructions(jsonRes);
       }
-      openBrowser(jsonRes.verification_uri_complete);
+
       await exchangeDeviceCodeForToken(jsonRes, selectedScopes);
     } else {
       logError('Error', jsonRes);
@@ -86,19 +109,54 @@ function isValidUrl(url: string): boolean {
   }
 }
 
-function openBrowser(url: string) {
+async function openBrowser(url: string): Promise<boolean> {
   if (!url || !isValidUrl(url)) {
     logError('Invalid URL provided:', url);
-    return;
+    return false;
   }
 
-  open(url)
-    .then(() => {
-      log('Browser opened successfully');
-    })
-    .catch((err) => {
-      logError('Failed to open browser:', err);
-    });
+  try {
+    await open(url);
+    log('Browser opened successfully');
+    return true;
+  } catch (err) {
+    logError('Failed to open browser:', err);
+    return false;
+  }
+}
+
+/**
+ * Prints the verification URL and device code so the user can complete the
+ * login from a browser on any machine.
+ *
+ * This is the only path to a completed login on a host with no browser of its
+ * own, so it writes to stdout rather than the debug logger. The URL is printed
+ * bare on its own line to survive copy and paste out of a terminal.
+ *
+ * @param deviceCode - Device code response from the authorization endpoint
+ * @param reason - Optional explanation of why the browser was not opened
+ */
+function printVerificationInstructions(deviceCode: any, reason?: string): void {
+  const url = verificationUrl(deviceCode);
+  const prefix = reason ? `${reason} ` : '';
+
+  cliOutput(`\n${prefix}To continue, open this URL in a browser on any device:\n\n`);
+  cliOutput(`  ${url}\n\n`);
+  cliOutput(`Then confirm the page shows this code: ${chalk.bold.green(deviceCode.user_code)}\n\n`);
+}
+
+/**
+ * Prints the verification URL as a one-line fallback after a browser launch that
+ * reported success, covering the case where nothing actually opened.
+ *
+ * @param deviceCode - Device code response from the authorization endpoint
+ */
+function printVerificationFallback(deviceCode: any): void {
+  cliOutput(`\nIf no browser opened, go to: ${verificationUrl(deviceCode)}\n\n`);
+}
+
+function verificationUrl(deviceCode: any): string {
+  return deviceCode.verification_uri_complete || deviceCode.verification_uri;
 }
 
 async function exchangeDeviceCodeForToken(deviceCode: any, selectedScopes?: string[]) {

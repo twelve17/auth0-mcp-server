@@ -22,6 +22,7 @@ export interface InitOptions {
   auth0ClientId?: string;
   auth0ClientSecret?: string;
   interaction?: boolean;
+  browser?: boolean;
 }
 
 /**
@@ -114,6 +115,8 @@ async function configureClient(clientType: ClientType, options: InitOptions): Pr
  *   - scopes: Optional scope patterns for authorization (will prompt if omitted)
  *   - tools: Tool patterns to enable (e.g., ['auth0_list_*'])
  *   - (no-)interaction: Should the CLI prompt the user to press return to open the browser
+ *   - (no-)browser: Should the CLI open a local browser, or print the verification URL
+ *     instead. Defaults to printing on hosts with no usable browser.
  *
  * @returns {Promise<void>} A promise that resolves when initialization is complete
  *
@@ -159,7 +162,7 @@ const init = async (options: InitOptions): Promise<void> => {
     // Handle scope resolution
     const selectedScopes = await resolveScopes(options.scopes);
 
-    await requestAuthorization(selectedScopes, options.interaction);
+    await requestAuthorization(selectedScopes, options.interaction, options.browser);
   }
 
   // Configure the requested client
